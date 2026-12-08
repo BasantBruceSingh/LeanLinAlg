@@ -10,45 +10,32 @@ abbrev ScalarField.scalar : ScalarField → Type
   | .real => ℝ
   | .complex => ℂ
 
-abbrev Cn (field : ScalarField) := List field.scalar
+abbrev Fn (field : ScalarField) (n : Nat) := Fin n -> field.scalar
 
-noncomputable instance (field : ScalarField) : Add field.scalar := by
+noncomputable instance (field : ScalarField) :
+    Field field.scalar := by
   cases field <;> infer_instance
 
-noncomputable instance (field : ScalarField) : Neg field.scalar := by
-  cases field <;> infer_instance
-
-instance (field : ScalarField) : Zero field.scalar := by
-  cases field <;> infer_instance
-
-instance (field : ScalarField) : One field.scalar := by
-  cases field <;> infer_instance
-
-noncomputable instance (field : ScalarField) : Mul field.scalar := by
-  cases field <;> infer_instance
-
-noncomputable def add {field : ScalarField} (l1 l2 : Cn field) : Cn field :=
-  match l1, l2 with
-  | _, [] => []
-  | [], _ => []
-  | hd1 :: tl1, hd2 :: tl2 => (hd1 + hd2) :: add tl1 tl2
+noncomputable def fnAdd {field : ScalarField} {n : Nat} (v1 v2 : Fn field n) : Fn field n :=
+  fun x => v1 x + v2 x
 
 noncomputable def isZero (n : ℂ) : Bool := by
   classical
   exact if n = 0 then true else false
 
-def zero_n {field : ScalarField} (n : Nat) : Cn field :=
-  if n = 0 then [] else (0 : field.scalar) :: zero_n (n-1)
+noncomputable def zero_n {field : ScalarField} (n : Nat) : Fn field n :=
+  fun _ => 0
 
-def map {field : ScalarField} (f : field.scalar → field.scalar) (v : Cn field) : Cn field :=
-  match v with
-  | [] => []
-  | hd :: tl => f hd :: map f tl
+def map {field : ScalarField} {n : Nat} (f : field.scalar → field.scalar) (v : Fn field n) : Fn field n :=
+  fun k => f (v k)
 
-noncomputable def neg {field : ScalarField} (v : Cn field) : Cn field :=
+noncomputable def fnNeg {field : ScalarField} {n : Nat} (v : Fn field n) : Fn field n :=
   map (fun x => -x) v
 
-structure VectorSpace (field : ScalarField) (V : Type*) where
+noncomputable def fnSmul {field : ScalarField} {n : Nat} (a : field.scalar) (v : Fn field n) :=
+  fun k => a * (v k)
+
+class VectorSpace (field : ScalarField) (V : Type*) where
   zero : V
   add : V → V → V
   neg : V → V
@@ -61,5 +48,79 @@ structure VectorSpace (field : ScalarField) (V : Type*) where
 
   one_smul : ∀ v, smul 1 v = v
   mul_smul : ∀ a b v, smul (a * b) v = smul a (smul b v)
-  smul_add : ∀ a u v, smul a (add u v) = add (smul a u) (smul a v)
+  smul_add : ∀ a u v, smul a (add  u v) = add (smul a u) (smul a v)
   add_smul : ∀ a b v, smul (a + b) v = add (smul a v) (smul b v)
+
+noncomputable instance fnVectorSpace {field : ScalarField} {n : Nat} : VectorSpace (field) (Fn field n) where
+  zero := zero_n n
+  add := fnAdd
+  neg := fnNeg
+  smul := fnSmul
+
+  add_assoc := by
+    intro v w u
+    funext k
+    dsimp[fnAdd]
+    exact add_assoc (v k) (w k) (u k)
+
+
+  add_comm := by
+    intro u v
+    funext k
+    dsimp [fnAdd]
+    exact add_comm (u k) (v k)
+
+  zero_add := by
+    intro v
+    funext k
+    dsimp [fnAdd]
+    dsimp [zero_n]
+    simp
+
+  neg_add := by
+    intro v
+    funext k
+    dsimp [fnAdd]
+    dsimp [fnNeg]
+    dsimp [map]
+    dsimp [zero_n]
+    simp
+
+  one_smul := by
+    intro v
+    funext k
+    dsimp[fnSmul]
+    exact one_mul (v k)
+
+  mul_smul := by
+    intro a b v
+    funext k
+    dsimp[fnSmul]
+    exact mul_assoc (a) (b) (v k)
+
+  smul_add := by
+    intro a u v
+    funext k
+    dsimp[fnSmul]
+    dsimp[fnAdd]
+    dsimp[fnSmul]
+    exact mul_add (a) (u k) (v k)
+
+  add_smul := by
+    intro a b v
+    funext k
+    dsimp[fnSmul]
+    dsimp[fnAdd]
+    dsimp[fnSmul]
+    exact add_mul (a) (b) (v k)
+
+theorem uniqueAdditiveIdentity {field : ScalarField} (V: Type*) [vs : VectorSpace field V]: ∃!(x:V), (∀(y:V), vs.add x y = y) := by
+  use vs.zero
+  constructor
+  . intro y
+    exact vs.zero_add y
+  . intro y
+    intro h1
+    by_contra nh2
+    rw [← (h1 y)] at nh2
+    rw [rw.add_comm]
