@@ -1,6 +1,7 @@
 import Mathlib.Basic.Complex.Basic
-
+import Mathlib.Tactic.ApplyFun
 open Complex
+open ApplyFun
 
 inductive ScalarField where
   | real
@@ -148,7 +149,21 @@ theorem uniqueAdditiveInverse {field : ScalarField} (V : Type*) [vs : VectorSpac
 theorem zerozero {field : ScalarField}: (0 : field.scalar) = 0 + 0 := by
   rw [add_zero]
 
-theorem zeroMul {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: ∀(v:V), vs.smul 0 v = vs.zero := by
+theorem zeroMulImpliesZero {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: ∀ v, (vs.smul c v = vs.zero) ∧ (c ≠ 0)  → v = vs.zero := by
+  intro v
+  intro h
+  rcases h with ⟨hp,hq⟩
+  by_contra nh
+  rw []
+
+theorem zeroMulIsZero {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: ∀(v:V), vs.smul 0 v = vs.zero := by
   intro v
   rw [zerozero]
+  rw [vs.add_smul]
+  obtain ⟨iv, h⟩ := uniqueAdditiveInverse (field := field) V (vs.smul 0 v)
+  dsimp at h
+  rcases h with ⟨hp,hq⟩
+
+  apply_fun (fun u => vs.add u (vs.neg (vs.smul 0 u))) at
+  rw [vs.add_assoc (vs.smul 0 v) (vs.smul 0 v) (vs.neg (vs.smul 0 v))]
   rw []
