@@ -119,8 +119,36 @@ theorem uniqueAdditiveIdentity {field : ScalarField} (V: Type*) [vs : VectorSpac
   constructor
   . intro y
     exact vs.zero_add y
-  . intro y
-    intro h1
+  . intro y h1
     by_contra nh2
-    rw [← (h1 y)] at nh2
-    rw [rw.add_comm]
+    rw [← (h1 vs.zero)] at nh2
+    rw [vs.add_comm] at nh2
+    rw [vs.zero_add] at nh2
+    contradiction
+
+
+
+theorem uniqueAdditiveInverse {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: ∀(v:V), (∃!(w:V), vs.add v w = vs.zero) := by
+  intro v
+  use (vs.neg v)
+  constructor
+  . dsimp
+    rw [vs.add_comm]
+    rw [vs.neg_add v]
+  . intro w h
+    by_contra nh
+    rw [← vs.zero_add w] at nh
+    rw [← vs.neg_add v] at nh
+    rw [vs.add_assoc] at nh
+    rw [h] at nh
+    rw [vs.add_comm] at nh
+    rw [vs.zero_add] at nh
+    contradiction
+
+theorem zerozero {field : ScalarField}: (0 : field.scalar) = 0 + 0 := by
+  rw [add_zero]
+
+theorem zeroMul {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: ∀(v:V), vs.smul 0 v = vs.zero := by
+  intro v
+  rw [zerozero]
+  rw []
