@@ -1,7 +1,6 @@
 import Mathlib.Basic.Complex.Basic
 import Mathlib.Tactic.ApplyFun
 open Complex
-open ApplyFun
 
 inductive ScalarField where
   | real
@@ -149,21 +148,50 @@ theorem uniqueAdditiveInverse {field : ScalarField} (V : Type*) [vs : VectorSpac
 theorem zerozero {field : ScalarField}: (0 : field.scalar) = 0 + 0 := by
   rw [add_zero]
 
-theorem zeroMulImpliesZero {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: ∀ v, (vs.smul c v = vs.zero) ∧ (c ≠ 0)  → v = vs.zero := by
+theorem addNeg {field : ScalarField} (V : Type*) [vs : VectorSpace field V]:∀(v:V), vs.add v (vs.neg v) = vs.zero := by
   intro v
-  intro h
-  rcases h with ⟨hp,hq⟩
-  by_contra nh
-  rw []
+  rw [vs.add_comm]
+  rw [vs.neg_add]
 
-theorem zeroMulIsZero {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: ∀(v:V), vs.smul 0 v = vs.zero := by
+theorem negIsInverse {field : ScalarField} (V : Type*) [vs : VectorSpace field V]:∀(v w:V), vs.add v w = vs.zero → w = vs.neg v := by
+  intro v w h
+  obtain ⟨iv, hp, hq⟩ := uniqueAdditiveInverse (field := field) V v
+  dsimp at hq
+  have h3 := (hq (vs.neg v)) (addNeg V v)
+  rw [← h3] at hp
+  apply hq at h
+  rw [h]
+  rw [h3]
+
+theorem zeroMul {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: ∀(v:V), vs.smul 0 v = vs.zero := by
   intro v
-  rw [zerozero]
-  rw [vs.add_smul]
-  obtain ⟨iv, h⟩ := uniqueAdditiveInverse (field := field) V (vs.smul 0 v)
-  dsimp at h
-  rcases h with ⟨hp,hq⟩
 
-  apply_fun (fun u => vs.add u (vs.neg (vs.smul 0 u))) at
-  rw [vs.add_assoc (vs.smul 0 v) (vs.smul 0 v) (vs.neg (vs.smul 0 v))]
-  rw []
+  have h1 : vs.smul 0 v = vs.add (vs.smul 0 v) (vs.smul 0 v) := by
+    rw [← vs.add_smul]
+    rw [← zerozero]
+
+  apply_fun (fun u => vs.add (vs.neg (vs.smul 0 v)) u) at h1
+  rw [← vs.add_assoc] at h1
+  rw [vs.neg_add] at h1
+  rw [vs.zero_add] at h1
+  rw [h1]
+
+theorem negOneMul {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: ∀ v : V, vs.neg v = vs.smul (-1:field.scalar) v  := by
+  intro v
+
+  have h1 : vs.add v (vs.smul (-1:field.scalar) v) = vs.zero := by
+    conv =>
+      left
+      left
+      rw [← vs.one_smul v]
+    rw [← vs.add_smul]
+    simp
+    rw [zeroMul]
+
+  apply_fun (fun u => vs.add (vs.neg v) u) at h1
+  rw [← vs.add_assoc] at h1
+  rw [vs.neg_add] at h1
+  rw [vs.zero_add] at h1
+  rw [vs.add_comm] at h1
+  rw [vs.zero_add] at h1
+  rw [h1]
