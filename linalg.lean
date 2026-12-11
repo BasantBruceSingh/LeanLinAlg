@@ -195,3 +195,83 @@ theorem negOneMul {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: 
   rw [vs.add_comm] at h1
   rw [vs.zero_add] at h1
   rw [h1]
+
+theorem aZero {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: ∀ a : field.scalar, vs.smul a vs.zero = vs.zero := by
+  intro a
+
+
+
+  have h1 : vs.smul a vs.zero = vs.add (vs.smul a vs.zero) (vs.smul a vs.zero) := by
+    conv =>
+      left
+      rw [← vs.zero_add vs.zero]
+      rw [vs.smul_add]
+
+  apply_fun (fun u => vs.add u (vs.neg (vs.smul a vs.zero))) at h1
+  rw[vs.add_assoc] at h1
+  rw[addNeg] at h1
+  rw[vs.add_comm] at h1
+  rw[vs.zero_add] at h1
+  rw[← h1]
+
+class Subspace (field : ScalarField) (V : Type*) [vs : VectorSpace field V] where
+
+  carrier : Set V
+
+  zero_mem : vs.zero ∈ carrier
+
+  add_mem : ∀ u v : V,
+    u ∈ carrier → v ∈ carrier →
+    vs.add u v ∈ carrier
+
+  smul_mem : ∀ (a : field.scalar) (v : V),
+    v ∈ carrier →
+    vs.smul a v ∈ carrier
+
+noncomputable def zeroSubspace {field : ScalarField} (V : Type*) [vs : VectorSpace field V] : Subspace field V where
+
+  carrier := { v : V | v = vs.zero }
+
+  zero_mem := by
+    rfl
+
+  add_mem := by
+    intro u v hu hv
+    change u = vs.zero at hu
+    change v = vs.zero at hv
+    change vs.add u v = vs.zero
+    rw [hu, hv, vs.zero_add]
+
+  smul_mem := by
+    intro a v hv
+    change v = vs.zero at hv
+    change vs.smul a v = vs.zero
+    rw [hv]
+    exact aZero (field := field) V a
+
+
+
+noncomputable def subspace_sum {field : ScalarField} (V : Type*) [vs : VectorSpace field V] (Vs : List (Subspace field V)) : Subspace field V :=
+  match Vs with
+  | [] => zeroSubspace V
+  | hd::tl =>
+    {
+      carrier := { v : V | ∃v1 ∈ hd.carrier, ∃v2 ∈ (subspace_sum V tl).carrier, vs.add v1 v2 = v }
+
+      zero_mem := by
+        use vs.zero
+        constructor
+        · exact hd.zero_mem
+        · use vs.zero
+          constructor
+          · exact (subspace_sum V tl).zero_mem
+          · rw[vs.zero_add]
+
+
+      add_mem := by
+        intro u v hu hv
+        obtain ⟨u1, hu1, u2, hu2, hequ⟩ := hu
+        obtain ⟨v1, hv1, v2, hv2, heqv⟩ := hv
+        use (vs.add u v)
+
+      }
