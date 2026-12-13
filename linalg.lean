@@ -272,6 +272,29 @@ noncomputable def subspace_sum {field : ScalarField} (V : Type*) [vs : VectorSpa
         intro u v hu hv
         obtain ⟨u1, hu1, u2, hu2, hequ⟩ := hu
         obtain ⟨v1, hv1, v2, hv2, heqv⟩ := hv
-        use (vs.add u v)
+        use vs.add u1 v1
+        constructor
+        · exact hd.add_mem u1 v1 hu1 hv1
+        · use vs.add u2 v2
+          constructor
+          · exact (subspace_sum V tl).add_mem u2 v2 hu2 hv2
+          · rw [vs.add_assoc]
+            rw [vs.add_comm u2 v2]
+            rw [← vs.add_assoc v1 v2 u2]
+            rw [heqv]
+            rw [vs.add_comm v u2]
+            rw [← vs.add_assoc u1 u2 v]
+            rw [hequ]
 
+      smul_mem := by
+        intro a v h
+        obtain ⟨v1, h1, v2, h2, heq⟩ := h
+        use vs.smul a v1
+        constructor
+        · exact hd.smul_mem a v1 h1
+        · use vs.smul a v2
+          constructor
+          · use (subspace_sum V tl).smul_mem a v2 h2
+          · rw [← vs.smul_add]
+            rw [heq]
       }
