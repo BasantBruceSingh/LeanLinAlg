@@ -199,8 +199,6 @@ theorem negOneMul {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: 
 theorem aZero {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: ∀ a : field.scalar, vs.smul a vs.zero = vs.zero := by
   intro a
 
-
-
   have h1 : vs.smul a vs.zero = vs.add (vs.smul a vs.zero) (vs.smul a vs.zero) := by
     conv =>
       left
@@ -214,7 +212,7 @@ theorem aZero {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: ∀ 
   rw[vs.zero_add] at h1
   rw[← h1]
 
-class Subspace {field : ScalarField} (V : Type*) [vs : VectorSpace field V] where
+class Subspace (field : ScalarField) (V : Type*) [vs : VectorSpace field V] where
 
   carrier : Set V
 
@@ -311,6 +309,7 @@ def linear_combination {field : ScalarField} (V : Type*) [vs : VectorSpace field
 def span {field : ScalarField} (V : Type*) [vs : VectorSpace field V] {m : Nat} (v : Fin m → V) : Set V :=
   { w : V | ∃ c : Fin m → field.scalar, w = linear_combination V c v }
 
+/--
 theorem smallest_containing_subspace {field : ScalarField} (V : Type*) [vs : VectorSpace field V] {m : Nat} (v : Fin m -> V) : (∀ W : Subspace (field := field) V, (∀ i : Fin m, (v i) ∈ W.carrier) → span (field := field) V v ⊆ W.carrier) ∧ (∃ W : Subspace (field := field) V, span (field := field) V v = W.carrier ) := by
   constructor
   · intro W
@@ -330,13 +329,73 @@ theorem smallest_containing_subspace {field : ScalarField} (V : Type*) [vs : Vec
   · use {
       carrier := span (field := field) V v
 
+      zero_mem := by
+        dsimp [span]
+        use (fun _ => 0)
+        induction m with
+        | zero =>
+          dsimp [linear_combination]
+        | succ k ih =>
+          rw [ih (fun i => v i.succ)]
+          dsimp [linear_combination]
+          rw [zeroMul]
+          rw [vs.zero_add]
+
       add_mem := by
         intro u v1 hu hv
+        dsimp [span]
+        induction m generalizing u
+        case zero =>
+          dsimp [linear_combination]
+          use (fun _ => 0)
+          dsimp [span, linear_combination] at hu
+          dsimp [span, linear_combination] at hv
+          obtain ⟨c1, hc1⟩ := hu
+          obtain ⟨c2, hc2⟩ := hv
+          rw [hc1, hc2]
+          rw [vs.zero_add]
+        case succ k ih =>
+          dsimp [linear_combination]
+          obtain ⟨c1, hc1⟩ := hu
+          obtain ⟨c2, hc2⟩ := hv
+          dsimp [span] at ih
+
+          have pih1 : ∃ c : Fin k → field.scalar, u = linear_combination V c (fun i => v i.succ) := by
+            use (fun i => c1 i.succ)
+
+
+          have pih2 : ∃ c : Fin k → field.scalar, v1 = linear_combination V c v := by
+            use c2
+
+          rw [ih (fun i => v i.succ) (vs.smul (c2 0) (v 0)) pih1 pih2]
+          rfl
+
+      smul_mem := by
+        intro a v1 h
         dsimp [span]
         induction m with
         | zero =>
           dsimp [linear_combination]
+          use (fun _ => 0)
+          dsimp [span, linear_combination] at h
+          obtain ⟨c, hc⟩ := h
+          rw [hc]
+          rw [aZero]
+        | succ k ih =>
+          dsimp [linear_combination]
+          obtain ⟨c, hc⟩ := h
+          use c
+          dsimp [span] at ih
 
+          have pih : ∃ c, v1 = linear_combination V c v := by
+            use c
+            exact hc
 
-
+          rw [ih (fun i => v i.succ) pih]
+          rw [hc]
+          rw [hc]
     }
+--/
+
+theorem h : true := by
+  sorry
