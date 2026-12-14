@@ -337,6 +337,4 @@ theorem smallest_containing_subspace {field : ScalarField} (V : Type*) [vs : Vec
         | zero =>
           dsimp [linear_combination]
 
-
-
     }
