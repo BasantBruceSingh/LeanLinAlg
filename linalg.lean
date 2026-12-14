@@ -214,7 +214,7 @@ theorem aZero {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: ∀ 
   rw[vs.zero_add] at h1
   rw[← h1]
 
-class Subspace (field : ScalarField) (V : Type*) [vs : VectorSpace field V] where
+class Subspace {field : ScalarField} (V : Type*) [vs : VectorSpace field V] where
 
   carrier : Set V
 
@@ -303,9 +303,40 @@ noncomputable def subspace_sum {field : ScalarField} (V : Type*) [vs : VectorSpa
 
   /-Chapter 2: Span and Linear Independence-/
 
-  def linear_combination {field : ScalarField} (V : Type*) [vs : VectorSpace field V] {m : Nat} (c : Fin m -> field.scalar) (v : Fin m -> V) : V :=
-    match m, c, v with
-    | 0, _, _ => vs.zero
-    | m + 1, c, v => vs.add (vs.smul (c 0) (v 0)) (linear_combination V (fun i => c i.succ) (fun i => v i.succ))
+def linear_combination {field : ScalarField} (V : Type*) [vs : VectorSpace field V] {m : Nat} (c : Fin m -> field.scalar) (v : Fin m -> V) : V :=
+  match m, c, v with
+  | 0, _, _ => vs.zero
+  | (_ + 1), c, v => vs.add (vs.smul (c 0) (v 0)) (linear_combination V (fun i => c i.succ) (fun i => v i.succ))
 
-  def span {field : ScalarField} (V : Type*) [vs : VectorSpace field V] {m : Nat} (v : Fin m -> V)
+def span {field : ScalarField} (V : Type*) [vs : VectorSpace field V] {m : Nat} (v : Fin m → V) : Set V :=
+  { w : V | ∃ c : Fin m → field.scalar, w = linear_combination V c v }
+
+theorem smallest_containing_subspace {field : ScalarField} (V : Type*) [vs : VectorSpace field V] {m : Nat} (v : Fin m -> V) : (∀ W : Subspace (field := field) V, (∀ i : Fin m, (v i) ∈ W.carrier) → span (field := field) V v ⊆ W.carrier) ∧ (∃ W : Subspace (field := field) V, span (field := field) V v = W.carrier ) := by
+  constructor
+  · intro W
+    intro h
+    intro u hu
+    dsimp[span] at hu
+    obtain ⟨c, hc⟩ := hu
+    induction m generalizing u
+    case zero =>
+      rw [hc]
+      dsimp[linear_combination]
+      exact W.zero_mem
+    case succ k ih =>
+      rw [hc]
+      dsimp[linear_combination]
+      exact W.add_mem (vs.smul (c 0) (v 0)) (linear_combination V (fun i => c i.succ) (fun i => v i.succ)) (W.smul_mem (c 0) (v 0) (h 0) ) (ih (fun i => v i.succ) (fun i => h i.succ) (fun i => c i.succ) rfl)
+  · use {
+      carrier := span (field := field) V v
+
+      add_mem := by
+        intro u v1 hu hv
+        dsimp [span]
+        induction m with
+        | zero =>
+          dsimp [linear_combination]
+
+
+
+    }
