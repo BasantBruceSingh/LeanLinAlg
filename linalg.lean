@@ -298,3 +298,14 @@ noncomputable def subspace_sum {field : ScalarField} (V : Type*) [vs : VectorSpa
           · rw [← vs.smul_add]
             rw [heq]
       }
+
+
+
+  /-Chapter 2: Span and Linear Independence-/
+
+  def linear_combination {field : ScalarField} (V : Type*) [vs : VectorSpace field V] {m : Nat} (c : Fin m -> field.scalar) (v : Fin m -> V) : V :=
+    match m, c, v with
+    | 0, _, _ => vs.zero
+    | m + 1, c, v => vs.add (vs.smul (c 0) (v 0)) (linear_combination V (fun i => c i.succ) (fun i => v i.succ))
+
+  def span {field : ScalarField} (V : Type*) [vs : VectorSpace field V] {m : Nat} (v : Fin m -> V)
