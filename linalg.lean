@@ -1,5 +1,7 @@
 import Mathlib.Basic.Complex.Basic
-import Mathlib.Tactic.ApplyFun
+import Mathlib.Tactic
+import Mathlib.Data.Fin.Basic
+import Mathlib
 open Complex
 
 inductive ScalarField where
@@ -214,7 +216,7 @@ theorem aZero {field : ScalarField} (V : Type*) [vs : VectorSpace field V]: ∀ 
   rw[vs.zero_add] at h1
   rw[← h1]
 
-class Subspace {field : ScalarField} (V : Type*) [vs : VectorSpace field V] where
+class Subspace (field : ScalarField) (V : Type*) [vs : VectorSpace field V] where
 
   carrier : Set V
 
@@ -308,9 +310,37 @@ def linear_combination {field : ScalarField} (V : Type*) [vs : VectorSpace field
   | 0, _, _ => vs.zero
   | (_ + 1), c, v => vs.add (vs.smul (c 0) (v 0)) (linear_combination V (fun i => c i.succ) (fun i => v i.succ))
 
+theorem lin_comb_smul {field : ScalarField} (V : Type*) [vs : VectorSpace field V] {m : Nat} (b : field.scalar) (c : Fin m → field.scalar) (v : Fin m → V) : vs.smul b (linear_combination V c v) = linear_combination V (fun i => b * c i) v := by
+  induction m with
+  | zero =>
+    dsimp [linear_combination]
+    rw [aZero]
+  | succ k ih =>
+    dsimp [linear_combination]
+    rw [vs.smul_add]
+    rw [← vs.mul_smul]
+    rw [ih]
+
 def span {field : ScalarField} (V : Type*) [vs : VectorSpace field V] {m : Nat} (v : Fin m → V) : Set V :=
   { w : V | ∃ c : Fin m → field.scalar, w = linear_combination V c v }
 
+theorem span_zero {field : ScalarField} (V : Type*)
+    [vs : VectorSpace field V] {m : Nat}
+    (v : Fin m → V) :
+    vs.zero ∈ span (field := field) V v := by
+  dsimp [span]
+  use (fun _ => 0)
+
+  induction m with
+  | zero =>
+    rfl
+  | succ k ih =>
+    dsimp [linear_combination]
+    rw [zeroMul]
+    rw [vs.zero_add]
+    exact ih (fun i => v i.succ)
+
+/-
 theorem smallest_containing_subspace {field : ScalarField} (V : Type*) [vs : VectorSpace field V] {m : Nat} (v : Fin m -> V) : (∀ W : Subspace (field := field) V, (∀ i : Fin m, (v i) ∈ W.carrier) → span (field := field) V v ⊆ W.carrier) ∧ (∃ W : Subspace (field := field) V, span (field := field) V v = W.carrier ) := by
   constructor
   · intro W
@@ -338,3 +368,141 @@ theorem smallest_containing_subspace {field : ScalarField} (V : Type*) [vs : Vec
           dsimp [linear_combination]
 
     }
+-/
+
+
+def spans {field : ScalarField} (V : Type*) [vs : VectorSpace field V] {m : Nat} (v : Fin m → V) : Prop :=
+  ∀ w : V, w ∈ span (field := field) V v
+
+def linearly_independent {field : ScalarField} (V : Type*) [vs : VectorSpace field V] {m : Nat} (v : Fin m → V) : Prop :=
+  ∀ a : Fin m -> field.scalar, linear_combination V a v = vs.zero -> a = fun _ => 0
+
+def linearly_dependent {field : ScalarField} (V : Type*) [vs : VectorSpace field V] {m : Nat} (v : Fin m → V) : Prop :=
+  ¬(linearly_independent (field := field) V v)
+
+
+theorem lin_comb_last {field : ScalarField} (V : Type*) [vs : VectorSpace field V]
+{m : Nat} (a : Fin (m + 1) → field.scalar) (v : Fin (m + 1) → V) :
+linear_combination V a v =
+  vs.add (linear_combination V (fun i => a i.castSucc) (fun i => v i.castSucc))
+          (vs.smul (a (Fin.last m)) (v (Fin.last m))) := by
+
+  induction m with
+  | zero =>
+    dsimp[linear_combination]
+    rw[vs.add_comm]
+  | succ n ih =>
+    conv_lhs => rw [linear_combination]
+    rw[ih (fun i => a i.succ) fun i => v i.succ]
+    conv_rhs => rw[linear_combination]
+    simp only [Fin.succ_castSucc, Fin.castSucc_zero, Fin.succ_last]
+    rw[vs.add_assoc]
+
+
+theorem linear_dependence_lemma {field : ScalarField} (V : Type*) [vs : VectorSpace field V]
+{m : Nat} (v : Fin (m + 1) → V) :
+linearly_dependent (field := field) V v →
+  ∃ k : Fin (m + 1),
+    v k ∈ span (field := field) V (fun (i : Fin k.val) => v ⟨i.val, Nat.lt_trans i.isLt k.isLt⟩) := by
+  intro h
+  induction m with
+  | zero =>
+    have lin_ind : v 0 ≠ vs.zero → linearly_independent (field := field) V v := by
+      intro nonzero a h1
+      by_contra hc
+      dsimp [linear_combination] at h1
+      rw [vs.add_comm] at h1
+      rw [vs.zero_add] at h1
+      apply_fun (fun u => vs.smul ((1 : field.scalar) / (a 0)) u) at h1
+      rw [← vs.mul_smul] at h1
+      field_simp at h1
+
+      have not_zero : a 0 ≠ 0 := by
+        intro hd
+        apply hc
+        funext i
+        have hi : i = 0 := by
+          apply Fin.ext
+          have hlt := i.isLt
+          omega
+        rw [hi]
+        exact hd
+
+      rw [div_self not_zero] at h1
+      rw [vs.one_smul] at h1
+      rw [aZero] at h1
+      contradiction
+
+    dsimp [linearly_dependent] at h
+
+    have hz : v 0 = vs.zero := by
+      by_contra hn
+      exact h (lin_ind hn)
+
+    use 0
+    rw [hz]
+    exact span_zero (field := field) V _
+
+  | succ k ih =>
+    dsimp [linearly_dependent, linearly_independent] at h
+    push Not at h
+    obtain ⟨a, ha⟩ := h
+
+    by_cases sub_lin_ind : linearly_independent (field := field) V fun i => v i.castSucc
+    · have a_nonzero : a (Fin.last (k + 1)) ≠ 0 := by
+        by_contra hc
+        dsimp [linearly_independent] at sub_lin_ind
+        have h1 := ha.left
+        rw [lin_comb_last V a v] at h1
+        rw [hc, zeroMul] at h1
+        rw [vs.add_comm, vs.zero_add] at h1
+
+        have as_are_zero : (fun i => a ((i : Fin (k + 1)).castSucc)) = fun _ => 0 := by
+          rw [sub_lin_ind (fun i => a i.castSucc) h1]
+
+        apply ha.right
+        funext i
+        by_cases hi : i = Fin.last (k + 1)
+        · rw [hi]
+          exact hc
+        · have hlt : i.val < k + 1 := by
+            have hne : i.val ≠ k + 1 := by
+              intro he
+              apply hi
+              apply Fin.ext
+              exact he
+            have hbound := i.isLt
+            omega
+
+          exact congrFun as_are_zero (i.castLT hlt)
+
+      use Fin.last (k + 1)
+      dsimp [span]
+      rw [lin_comb_last] at ha
+      have ha_left := ha.left
+      apply_fun (fun u => vs.add u (vs.neg (VectorSpace.smul (a (Fin.last (k + 1))) (v (Fin.last (k + 1)))))) at ha_left
+      rw [vs.add_assoc, vs.add_comm, vs.zero_add] at ha_left
+      conv at ha_left =>
+        left
+        left
+        rw [vs.add_comm]
+      rw [vs.neg_add, vs.zero_add] at ha_left
+      apply_fun (fun u => vs.smul (1 /(a (Fin.last (k + 1)))) u) at ha_left
+
+      have lin_comb_dist := lin_comb_smul V (1 / (a (Fin.last (k + 1)))) (fun i => a i.castSucc) (fun i => v i.castSucc)
+
+      rw [lin_comb_dist] at ha_left
+      rw [negOneMul] at ha_left
+      rw [← vs.mul_smul, ← vs.mul_smul] at ha_left
+      rw [mul_neg_one, neg_mul, div_mul_cancel₀ _ a_nonzero, ← negOneMul] at ha_left
+      apply_fun vs.neg at ha_left
+      rw [negOneMul, negOneMul, negOneMul, ← vs.mul_smul, lin_comb_smul, ] at ha_left
+      norm_num at ha_left
+      rw [vs.one_smul] at ha_left
+      use (fun i => -((a (Fin.last (k + 1)))⁻¹ * a i.castSucc))
+      rw [← ha_left]
+      rfl
+    · obtain ⟨k1, hk1⟩ := ih (fun i => v i.castSucc) sub_lin_ind
+
+      use k1.castSucc
+      exact hk1
