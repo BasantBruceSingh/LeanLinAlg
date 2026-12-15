@@ -1,7 +1,8 @@
 import Mathlib.Basic.Complex.Basic
-import Mathlib.Tactic
+import Mathlib.Tactic.ApplyFun
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Push
 import Mathlib.Data.Fin.Basic
-import Mathlib
 open Complex
 
 inductive ScalarField where
